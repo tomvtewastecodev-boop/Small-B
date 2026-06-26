@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HR Management System - ເວີຊັນ 9.0 (Search, Filter & Export)</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Phetsarath OT', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #333;
+        }
+
+        h2, h3 { 
+            margin-top: 0; 
+            color: #2d3748; 
+            font-weight: 700;
+        }
+        
+        h2 { text-align: center; margin-bottom: 20px; }
+
+        .container, .table-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            width: 100%;
+            box-sizing: border-box;
+            margin-bottom: 30px;
+        }
+
+        .container { max-width: 550px; }
+        .table-container { max-width: 1050px; overflow-x: auto; }
+
+        .form-group { margin-bottom: 20px; }
+        
+        label { 
+            display: block; 
+            margin-bottom: 8px; 
+            color: #4a5568; 
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e0;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-family: 'Phetsarath OT', sans-serif;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            background-color: #f7fafc;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+            background-color: #fff;
+        }
+
+        button.btn-submit {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(118, 75, 162, 0.3);
+            transition: all 0.3s ease;
+        }
+        button.btn-submit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(118, 75, 162, 0.4);
+        }
+
+        /* ປຸ່ມ Export Excel ໃໝ່ */
+        button.btn-excel {
+            background: linear-gradient(135deg, #38a169 0%, #2f855a 100%);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(47, 133, 90, 0.3);
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        button.btn-excel:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(47, 133, 90, 0.4);
+        }
+
+        /* ສ່ວນຂອງ Search ແລະ Filter */
+        .search-filter-section {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            background: #edf2f7;
+            padding: 15px;
+            border-radius: 12px;
+        }
+        .search-box { flex: 2; min-width: 250px; }
+        .filter-box { flex: 1; min-width: 150px; }
+
+        /* ຕາຕະລາງ */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        th, td {
+            padding: 14px;
+            text-align: left;
+            font-size: 14px;
+        }
+        th { 
+            background-color: #4a5568; 
+            color: white; 
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 13px;
+            letter-spacing: 0.5px;
+        }
+        tr { border-bottom: 1px solid #e2e8f0; }
+        tr:last-child { border-bottom: none; }
+        tr:nth-child(even) { background-color: #f7fafc; }
+        tr:hover { background-color: #edf2f7; }
+        
+        .badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            display: inline-block;
+            text-align: center;
+        }
+        .badge-basic { background-color: #ebf8ff; color: #2b6cb0; border: 1px solid #bee3f8; }
+        .badge-standard { background-color: #e6fffa; color: #234e52; border: 1px solid #b2f5ea; }
+        
+        .btn-edit, .btn-delete {
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 12px;
+            transition: all 0.2s ease;
+        }
+        .btn-edit { background-color: #feebc8; color: #c05621; margin-right: 5px; }
+        .btn-delete { background-color: #fed7d7; color: #9b2c2c; }
+        
+        .btn-edit:hover { background-color: #fbd38d; transform: scale(1.05); }
+        .btn-delete:hover { background-color: #feb2b2; transform: scale(1.05); }
+    </style>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+</head>
+<body>
+
+    <div class="container">
+        <h2>📝 ເພີ່ມຂໍ້ມູນພະນັກງານ</h2>
+        <form id="infoForm">
+            <div class="form-group">
+                <label>👤 ຊື່ ແລະ ນາມສະກຸນ:</label>
+                <input type="text" id="fullname" placeholder="ພິມຊື່ຂອງທ່ານ..." required>
+            </div>
+            <div class="form-group">
+                <label>✉️ ອີເມວ (Email):</label>
+                <input type="email" id="email" placeholder="example@gmail.com" required>
+            </div>
+            <div class="form-group">
+                <label>🏢 ພະແນກ (ເລືອກ ຫຼື ພິມເພີ່ມໃໝ່ໄດ້):</label>
+                <input type="text" id="department" list="deptOptions" placeholder="-- ເລືອກ ຫຼື ພິມພະແນກໃໝ່ --" required>
+                <datalist id="deptOptions">
+                    <option value="ພະແນກບໍລິຫານ">
+                    <option value="ພະແນກບັນຊີ">
+                    <option value="ພະແນກ IT">
+                    <option value="ພະແນກການຕະຫຼາດ">
+                </datalist>
+            </div>
+            <div class="form-group">
+                <label>⚡ ສະຖານະ (Status):</label>
+                <select id="status" required>
+                    <option value="Basic">Basic</option>
+                    <option value="Standard">Standard</option>
+                </select>
+            </div>
+            <button type="submit" class="btn-submit">🚀 ບັນທຶກຂໍ້ມູນລົງ Cloud</button>
+        </form>
+    </div>
+
+    <div class="table-container">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3>📊 ລາຍຊື່ພະນັກງານທັງໝົດ (Realtime Cloud)</h3>
+            <button class="btn-excel" onclick="exportToExcel()">📥 ດາວໂຫຼດເປັນ Excel</button>
+        </div>
+        
+        <div class="search-filter-section">
+            <div class="search-box">
+                <input type="text" id="searchInp" placeholder="🔍 ຄົ້ນຫາດ້ວຍ ຊື່ ຫຼື ອີເມວ..." oninput="filterData()">
+            </div>
+            <div class="filter-box">
+                <select id="filterStatus" onchange="filterData()">
+                    <option value="all">-- ທຸກສະຖານະ --</option>
+                    <option value="Basic">Basic</option>
+                    <option value="Standard">Standard</option>
+                </select>
+            </div>
+            <div class="filter-box">
+                <select id="filterDept" onchange="filterData()">
+                    <option value="all">-- ທຸກພະແນກ --</option>
+                    <option value="ພະແນກບໍລິຫານ">ພະແນກບໍລິຫານ</option>
+                    <option value="ພະແນກບັນຊີ">ພະແນກບັນຊີ</option>
+                    <option value="ພະແນກ IT">ພະແນກ IT</option>
+                    <option value="ພະແນກການຕະຫຼາດ">ພະແນກການຕະຫຼາດ</option>
+                </select>
+            </div>
+        </div>
+
+        <table id="empTable">
+            <thead>
+                <tr>
+                    <th>ຊື່ ແລະ ນາມສະກຸນ</th>
+                    <th>ອີເມວ</th>
+                    <th>ພະແນກ</th>
+                    <th>ເວລາສ້າງ</th>
+                    <th>ສະຖານະ</th>
+                    <th>ຈັດການຂໍ້ມູນ</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr>
+                    <td colspan="6" style="text-align: center; color: #888;">ກຳລັງດຶງຂໍ້ມູນ...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBg281AOSXrd-2sdscVCnMWIOy4KRTAIiw",
+            authDomain: "my-email-database-cad15.firebaseapp.com",
+            databaseURL: "https://my-email-database-cad15-default-rtdb.firebaseio.com",
+            projectId: "my-email-database-cad15",
+            storageBucket: "my-email-database-cad15.firebasestorage.app",
+            messagingSenderId: "342760593761",
+            appId: "1:342760593761:web:0ae0d6f2c7a96ba0e2cd20",
+            measurementId: "G-LX1JC0V79W"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        const infoForm = document.getElementById('infoForm');
+        const tableBody = document.getElementById('tableBody');
+        
+        let allMembers = [];
+
+        // [C] - CREATE
+        infoForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const fullnameValue = document.getElementById('fullname').value.trim();
+            const emailValue = document.getElementById('email').value.trim();
+            const deptValue = document.getElementById('department').value.trim();
+            const statusValue = document.getElementById('status').value;
+
+            database.ref('members').push({
+                fullname: fullnameValue,
+                email: emailValue,
+                department: deptValue,
+                dateAdded: new Date().toLocaleString('lo-LA'),
+                status: statusValue
+            }).then(() => {
+                alert('🎉 ບັນທຶກຂໍ້ມູນສຳເລັດແລ້ວ!');
+                infoForm.reset();
+            }).catch((error) => { alert('Error: ' + error.message); });
+        });
+
+        // [R] - READ 
+        database.ref('members').on('value', function(snapshot) {
+            allMembers = []; 
+            if (snapshot.exists()) {
+                snapshot.forEach(function(childSnapshot) {
+                    allMembers.push({
+                        key: childSnapshot.key,
+                        ...childSnapshot.val()
+                    });
+                });
+                filterData(); 
+            } else {
+                tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #e53e3e;">ຍັງບໍ່ມີຂໍ້ມູນໃນລະບົບ</td></tr>`;
+            }
+        });
+
+        // Search & Filter
+        window.filterData = function() {
+            const searchKeyword = document.getElementById('searchInp').value.toLowerCase().trim();
+            const selectedStatus = document.getElementById('filterStatus').value;
+            const selectedDept = document.getElementById('filterDept').value;
+
+            tableBody.innerHTML = ''; 
+
+            const filteredArray = allMembers.filter(member => {
+                const matchesSearch = (member.fullname && member.fullname.toLowerCase().includes(searchKeyword)) || 
+                                      (member.email && member.email.toLowerCase().includes(searchKeyword));
+                
+                const matchesStatus = (selectedStatus === 'all') || (member.status === selectedStatus);
+                const matchesDept = (selectedDept === 'all') || (member.department === selectedDept);
+
+                return matchesSearch && matchesStatus && matchesDept;
+            });
+
+            if (filteredArray.length > 0) {
+                filteredArray.forEach(data => {
+                    const statusClass = (data.status === 'Standard') ? 'badge-standard' : 'badge-basic';
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td><b>${data.fullname || '-'}</b></td>
+                        <td>${data.email || '-'}</td>
+                        <td><span style="color:#4c51bf; font-weight:500;">🏢 ${data.department || '-'}</span></td>
+                        <td><small style="color:#718096;">${data.dateAdded || '-'}</small></td>
+                        <td><span class="badge ${statusClass}">${data.status || 'Basic'}</span></td>
+                        <td>
+                            <button class="btn-edit" onclick="editMember('${data.key}', '${data.fullname}', '${data.email}', '${data.department}', '${data.status}')">ແກ້ໄຂ</button>
+                            <button class="btn-delete" onclick="deleteMember('${data.key}')">ລົບ</button>
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+            } else {
+                tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #718096;">🔍 ບໍ່ພົບຂໍ້ມູນທີ່ກົງກັບການຄົ້ນຫາ</td></tr>`;
+            }
+        };
+
+        // [U] - UPDATE
+        window.editMember = function(key, currentName, currentEmail, currentDept, currentStatus) {
+            const newName = prompt("📝 ແກ້ໄຂ ຊື່:", currentName);
+            const newEmail = prompt("✉️ ແກ້ໄຂ ອີເມວ:", currentEmail);
+            const newDept = prompt("🏢 ແກ້ໄຂ ພະແນກ:", currentDept);
+            const newStatus = prompt("⚡ ແກ້ໄຂ ສະຖານະ (Basic ຫຼື Standard):", currentStatus);
+            
+            if (newName === null || newEmail === null || newDept === null || newStatus === null) return;
+            if (newName.trim() === "" || newEmail.trim() === "" || newDept.trim() === "" || (newStatus !== 'Basic' && newStatus !== 'Standard')) {
+                alert("❌ ຂໍ້ມູນບໍ່ຖືກຕ້ອງ!");
+                return;
+            }
+
+            database.ref('members/' + key).update({
+                fullname: newName.trim(),
+                email: newEmail.trim(),
+                department: newDept.trim(),
+                status: newStatus
+            }).then(() => { alert("✏️ ອັບເດດຂໍ້ມູນສຳເລັດ!"); })
+              .catch((error) => { alert("Error: " + error.message); });
+        };
+
+        // [D] - DELETE
+        window.deleteMember = function(key) {
+            if (confirm("🗑️ ເຈົ້າແນ່ໃຈບໍ່ວ່າຕ້ອງການລົບຂໍ້ມູນນີ້?")) {
+                database.ref('members/' + key).remove()
+                .then(() => { alert("🗑️ ລົບຂໍ້ມູນສຳເລັດ!"); })
+                .catch((error) => { alert("Error: " + error.message); });
+            }
+        };
+
+        // [E] - EXPORT EXCEL (ໃໝ່!)
+        window.exportToExcel = function() {
+            // ກວດສອບກ່ອນວ່າຕາຕະລາງມີຂໍ້ມູນແທ້ບໍ່
+            if (allMembers.length === 0) {
+                alert("ບໍ່ມີຂໍ້ມູນສຳລັບດາວໂຫຼດ!");
+                return;
+            }
+            const table = document.getElementById("empTable");
+            const wb = XLSX.utils.table_to_book(table, {sheet: "HR_Data"});
+            XLSX.writeFile(wb, "HR_Report.xlsx");
+        };
+    </script>
+</body>
+</html>
